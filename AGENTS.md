@@ -122,11 +122,14 @@ AI팀 저장소(`~/Desktop/site-to-finance`)에 **금융 체인 6단계가 이�
 | `src/apply/revenue_estimate.py` | 매출 추정 (`rev_month_min/max` 생성) |
 | `src/apply/llm_report.py` | LLM 해석 레이어 (프롬프트 제약 포함) |
 | `src/apply/pipeline.py` | 입지 → 매출 → 금융 단일 진입점 |
-| `docs/decisions.md` | 설계 수정 이력 (**5절 = 금융 체인 결정, 5-1~5-9**) |
+| `docs/decisions.md` | 설계 수정 이력 (**5절 = 금융 체인 결정 5-1~5-11, 6절 = Phase 2 스코프 밖 3건**) |
+| `docs/location-spec.md` | **Phase 1(입지) 출력 계약** — 입력·히트맵·후보구역 Top-N. AI팀 소유 문서 |
 | `CLAUDE.md` | 저장소 컨텍스트 요약 |
 
 > 레퍼런스는 계속 갱신된다. **작업 시작 전 `git log --oneline -10`으로 최신 커밋을 확인하고,
-> 스펙보다 새로운 변경이 있으면 사람에게 알린다.** (최근 반영: `8f47a4b` 종합 리스크 등급)
+> 스펙보다 새로운 변경이 있으면 사람에게 알린다.** (최근 반영: `105a51e` Phase 2 구현범위
+> 회신 — CSS 배수·직역 게이트·LTV 주택보유상태 3건 미구현 유지 합의. `95426dd` Phase 1
+> 출력 계약은 `docs/finance-spec.md` 1절 "Phase 1 계약"에 반영 완료)
 
 **금융 로직을 구현하기 전에 `finance_chain.py`를 읽는다.** 스펙과 코드가 어긋나면 코드가 정답이다.
 단, `docs/finance-spec.md` **9절에 명시된 divergence는 예외** — 그건 일부러 다르게 간다.
@@ -141,13 +144,13 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 ✅ 착수 가능   1~6단계 금융 결정론 로직 전체 — 참조표 실측값 확보 완료.
               Python 레퍼런스를 Java로 포팅한다. 골든 케이스 A~I로 검증.
 
-⛔ 블로킹      Phase 1 API — 입력 필드("예산"이 뭔지 미정)·히트맵 데이터 구조·
-              후보구역 Top-N 형태가 전부 미명세. 뒤로 미룬다.
+✅ 착수 가능   Phase 1 데이터 계약 — 입력(`specialty`/`budget`/`preferred_zones`)·히트맵·
+              후보구역 Top-N 전부 확정(`finance-spec.md` 1절 "Phase 1 계약"). 단 아래
+              3개는 여전히 열려 있어 착수 전 확인 필요: `factors` 노출 여부·Phase 1 포트
+              설계(`LocationScoringPort` 미정)·`budget` 3필드 세분화 여부.
 
 ⛔ 미착수      API 엔드포인트 명세(경로·메서드·JSON 예시) — 컨트롤러 작업 전 확정 필요.
               임의로 경로를 정하지 말 것.
-
-⛔ 미착수      LLM 모델 문자열 확인 — 레퍼런스가 'claude-sonnet-4-6'을 쓰는데 실재 ID인지 미확인.
 ```
 
 ## 에이전트 작업 규칙
@@ -168,6 +171,6 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 
 - [ ] DB 스키마 설계 (JPA 엔티티 — 저장 대상은 `docs/finance-spec.md` 7절 참고)
 - [ ] LLM 해석 레이어 프롬프트/연동 설계
-- [ ] Phase 1 API 설계 (입지 추천 — 히트맵, 후보구역 Top-N)
+- [ ] Phase 1 API 설계 (히트맵·후보구역 Top-N — 데이터 계약은 확정됨, 엔드포인트·포트 설계만 남음)
 - [ ] Phase 2 API 설계 (통합 자금 리포트)
-- [ ] 지역명 → 규제여부 매핑 테이블 신규 작성 (2025.10.15 지정 기준)
+- [ ] 지역명 → 규제여부 매핑 테이블 신규 작성 (2025.10.15 지정 기준, `zone_id`의 SGIS 코드로 키잉)
