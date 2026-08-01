@@ -204,8 +204,10 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
           주장하지만, 현재 확인된 유효 모델은 `claude-sonnet-5`/`claude-opus-5`/
           `claude-fable-5`/`claude-haiku-4-5-20251001`뿐이다. 착수 전 반드시 재확인.
 
-⛔ 미착수  `reasons` 구조체(`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/
-          `inflation`/`survival`) — LLM 프롬프트 근거용, LLM 레이어보다 먼저 준비 가능.
+✅ 완료   `reasons` 구조체 — `ReasonsAssembler`가 계산기 결과값만으로 6개 필드
+          (`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/`inflation`/`survival`)를
+          조립해 `FinanceReport`에 저장하고 응답 JSON `reasons`로 노출한다. LLM 붙일 때
+          프롬프트에 그대로 꽂으면 됨.
 
 ✅ 완료   Case E 속성 테스트 — `RepaymentInvariantTest`(무작위 5,000회, 시드 고정)로
           "거치후 ≥ 거치중" 불변식 검증. `DscrCalculator`의 `max()` 유지 근거도 주석으로 남김.
@@ -236,8 +238,8 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 - [x] Phase 2 API (`POST /api/v1/analysis/finance`)
 - [x] 지역명 → 규제여부 매핑 — 노원구 19개 동만 (전국 확장은 미완, 아래 참고)
 - [x] Case E 속성 테스트 — 런웨이 분모 불변식 (`RepaymentInvariantTest`)
+- [x] `reasons` 구조체 — `ReasonsAssembler` + `FinanceReport`/`FinanceReportResponse` 반영
 - [ ] LLM 해석 레이어 프롬프트/연동 설계 (모델 ID 재확인 선행 필요)
-- [ ] `reasons` 구조체 — LLM 근거 문장 조각
 - [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
       `revenue_estimate.py`/`explain.py` 산출물 추가 요청
 - [ ] `region_regulation` 전국 확장 — 현재 노원구 밖은 보수적 폴백(규제지역 처리)에 의존

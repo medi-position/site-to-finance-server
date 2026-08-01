@@ -7,6 +7,7 @@ import com.example.site_to_finance_server.finance.calculator.CostReference;
 import com.example.site_to_finance_server.finance.calculator.DscrCalculator;
 import com.example.site_to_finance_server.finance.calculator.FinanceMath;
 import com.example.site_to_finance_server.finance.calculator.FundingLimitCalculator;
+import com.example.site_to_finance_server.finance.calculator.ReasonsAssembler;
 import com.example.site_to_finance_server.finance.calculator.RepaymentCalculator;
 import com.example.site_to_finance_server.finance.calculator.SinboGuaranteeCalculator;
 import com.example.site_to_finance_server.finance.calculator.WaterfallAllocationCalculator;
@@ -47,6 +48,7 @@ public class FinanceReportService {
     private final WaterfallAllocationCalculator waterfallAllocationCalculator = new WaterfallAllocationCalculator();
     private final RepaymentCalculator repaymentCalculator = new RepaymentCalculator();
     private final DscrCalculator dscrCalculator = new DscrCalculator();
+    private final ReasonsAssembler reasonsAssembler = new ReasonsAssembler();
 
     public FinanceReportService(
             LocationReportRepository locationReportRepository,
@@ -119,6 +121,7 @@ public class FinanceReportService {
     private record ChainOutput(
             CapitalNeedCalculator.Result capitalNeed,
             FundingLimitCalculator.Result fundingLimit,
+            WaterfallAllocationCalculator.EffectiveCosts effectiveCosts,
             WaterfallAllocationCalculator.Result allocation,
             RepaymentCalculator.Result repayment,
             DscrCalculator.Result dscr) {
@@ -183,7 +186,7 @@ public class FinanceReportService {
                         locationReport.getSurvPct()),
                 assumptions);
 
-        return new ChainOutput(capitalNeed, fundingLimit, allocation, repayment, dscr);
+        return new ChainOutput(capitalNeed, fundingLimit, effectiveCosts, allocation, repayment, dscr);
     }
 
     private FinanceReport assemble(
@@ -222,6 +225,24 @@ public class FinanceReportService {
         if (real.allocation().weightedRate() != null) {
             builder.weightedRate(FinanceMath.roundRate(real.allocation().weightedRate()));
         }
+
+        var reasons = reasonsAssembler.assemble(new ReasonsAssembler.Input(
+                request.hasCollateral(),
+                real.effectiveCosts(),
+                real.allocation(),
+                real.dscr(),
+                locationReport.getRevMonthMin(),
+                locationReport.getRevMonthMax(),
+                assumptions.getOpMargin().get(request.specialty()),
+                locationReport.getSurvPct(),
+                real.capitalNeed(),
+                counterfactual.capitalNeed(),
+                counterfactual.dscr()));
+        builder.reasonAllocationOrder(reasons.allocationOrder())
+                .reasonDscr(reasons.dscrReason())
+                .reasonFunding(reasons.funding())
+                .reasonInflation(reasons.inflation())
+                .reasonSurvival(reasons.survival());
 
         return builder.build();
     }

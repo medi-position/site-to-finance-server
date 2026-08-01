@@ -118,6 +118,23 @@ public class FinanceReport {
     @Column(name = "llm_summary", length = 2000)
     private String llmSummary;
 
+    // ── reasons (3절 ④ "reasons 딕셔너리" — LLM 프롬프트 근거) ──────────
+    // combined_risk는 별도 컬럼 없이 combinedReason을 재사용한다(동일 문장).
+    @Column(name = "reason_allocation_order", length = 500)
+    private String reasonAllocationOrder;
+
+    @Column(name = "reason_dscr", length = 500)
+    private String reasonDscr;
+
+    @Column(name = "reason_funding", length = 500)
+    private String reasonFunding;
+
+    @Column(name = "reason_inflation", length = 500)
+    private String reasonInflation;
+
+    @Column(name = "reason_survival", length = 500)
+    private String reasonSurvival;
+
     protected FinanceReport() {
         // JPA
     }
@@ -155,6 +172,11 @@ public class FinanceReport {
         public Builder revenueEstimateDisclaimer(String v) { target.revenueEstimateDisclaimer = v; return this; }
         public Builder guaranteeShortfallRiskNote(String v) { target.guaranteeShortfallRiskNote = v; return this; }
         public Builder llmSummary(String v) { target.llmSummary = v; return this; }
+        public Builder reasonAllocationOrder(String v) { target.reasonAllocationOrder = v; return this; }
+        public Builder reasonDscr(String v) { target.reasonDscr = v; return this; }
+        public Builder reasonFunding(String v) { target.reasonFunding = v; return this; }
+        public Builder reasonInflation(String v) { target.reasonInflation = v; return this; }
+        public Builder reasonSurvival(String v) { target.reasonSurvival = v; return this; }
 
         public FinanceReport build() {
             return target;
@@ -263,5 +285,25 @@ public class FinanceReport {
 
     public void setLlmSummary(String llmSummary) {
         this.llmSummary = llmSummary;
+    }
+
+    public String getReasonAllocationOrder() {
+        return reasonAllocationOrder;
+    }
+
+    public String getReasonDscr() {
+        return reasonDscr;
+    }
+
+    public String getReasonFunding() {
+        return reasonFunding;
+    }
+
+    public String getReasonInflation() {
+        return reasonInflation;
+    }
+
+    public String getReasonSurvival() {
+        return reasonSurvival;
     }
 }

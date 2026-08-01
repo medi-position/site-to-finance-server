@@ -39,7 +39,8 @@ public record FinanceReportResponse(
         BigDecimal survPct,
         String inflationComparison,
         String revenueEstimateDisclaimer,
-        String guaranteeShortfallRiskNote) {
+        String guaranteeShortfallRiskNote,
+        ReasonsResponse reasons) {
 
     public static FinanceReportResponse from(FinanceReport report, LocationReport locationReport) {
         return new FinanceReportResponse(
@@ -67,6 +68,7 @@ public record FinanceReportResponse(
                 locationReport.getSurvPct(),
                 report.getInflationComparison(),
                 report.getRevenueEstimateDisclaimer(),
-                report.getGuaranteeShortfallRiskNote());
+                report.getGuaranteeShortfallRiskNote(),
+                ReasonsResponse.from(report));
     }
 }
