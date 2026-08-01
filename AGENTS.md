@@ -207,8 +207,8 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 ⛔ 미착수  `reasons` 구조체(`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/
           `inflation`/`survival`) — LLM 프롬프트 근거용, LLM 레이어보다 먼저 준비 가능.
 
-⛔ 미착수  Case E 속성 테스트 — 런웨이 분모(`max(거치중, 거치후)`) 불변식을
-          `docs/finance-spec.md` 6절이 요구하는 대로 property-based test로 박아두기.
+✅ 완료   Case E 속성 테스트 — `RepaymentInvariantTest`(무작위 5,000회, 시드 고정)로
+          "거치후 ≥ 거치중" 불변식 검증. `DscrCalculator`의 `max()` 유지 근거도 주석으로 남김.
 
 미정      `region_regulation`은 노원구 19개 동만 시딩됨. 노원구 밖 담보물 소재지는
           여전히 매핑이 없어 보수적으로 규제지역 처리하는 폴백에 의존한다
@@ -235,9 +235,9 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 - [x] Phase 1 API (`POST /api/v1/analysis/location`, 정적 데이터셋 어댑터)
 - [x] Phase 2 API (`POST /api/v1/analysis/finance`)
 - [x] 지역명 → 규제여부 매핑 — 노원구 19개 동만 (전국 확장은 미완, 아래 참고)
+- [x] Case E 속성 테스트 — 런웨이 분모 불변식 (`RepaymentInvariantTest`)
 - [ ] LLM 해석 레이어 프롬프트/연동 설계 (모델 ID 재확인 선행 필요)
 - [ ] `reasons` 구조체 — LLM 근거 문장 조각
-- [ ] Case E 속성 테스트 — 런웨이 분모 불변식
 - [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
       `revenue_estimate.py`/`explain.py` 산출물 추가 요청
 - [ ] `region_regulation` 전국 확장 — 현재 노원구 밖은 보수적 폴백(규제지역 처리)에 의존

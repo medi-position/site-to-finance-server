@@ -72,6 +72,10 @@ public class DscrCalculator {
         String combinedGrade = combine(grade, survGrade);
         String combinedReason = buildReason(grade, survGrade, combinedGrade);
 
+        // 현재 채널 구성(거치 있는 채널이 닥터론 하나뿐)에서는 거치후 ≥ 거치중이 항상 성립해
+        // repayAfterGrace만 써도 결과가 같다(증명·속성 테스트: finance-spec.md 6절 Case E,
+        // RepaymentInvariantTest). max()를 유지하는 건 이 불변식이 깨지는 미래 설계 변경
+        // (거치 있는 채널이 2개 이상으로 늘어나는 등)에 대한 방어다.
         BigDecimal denom = in.repayDuringGrace().max(in.repayAfterGrace());
         BigDecimal runwayMonths = denom.compareTo(BigDecimal.ZERO) == 0
                 ? null
