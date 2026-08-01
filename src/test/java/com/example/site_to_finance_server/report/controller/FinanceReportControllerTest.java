@@ -173,4 +173,94 @@ class FinanceReportControllerTest {
         assertThat(result).hasStatus(201);
         assertThat(result).bodyJson().extractingPath("$.alloc_doctor").isEqualTo(0);
     }
+
+    // ── 5장 엣지케이스 — API 레벨 회귀 (계산기 레벨은 FinanceChainGoldenTest가 커버) ──
+
+    @Test
+    void fullySelfFundedReturnsNullsNotZerosAndNaGrade() {
+        UUID reportId = saveLocationReport(new BigDecimal("2800"), new BigDecimal("4200"));
+        String body = """
+                {
+                  "report_id": "%s",
+                  "specialty": "정형외과",
+                  "equity": 70000,
+                  "collateral_yn": true,
+                  "collateral_region": "노원구",
+                  "collateral_value": 40000,
+                  "age": 35,
+                  "income": 8000,
+                  "css_grade": "1~2"
+                }
+                """.formatted(reportId);
+
+        var result = mockMvc.post().uri("/api/v1/analysis/finance")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+
+        assertThat(result).hasStatus(201);
+        assertThat(result).bodyJson().extractingPath("$.fully_self_funded").isEqualTo(true);
+        assertThat(result).bodyJson().extractingPath("$.grade").isEqualTo("N/A");
+        assertThat(result).bodyJson().extractingPath("$.combined_grade").isEqualTo("N/A");
+        // 0이 아니라 null이어야 한다(divergence #1/#2/#3) — extractingPath는 없는/null 값에
+        // isNull()로 응답하므로 이걸로 "0으로 새는" 회귀를 잡는다.
+        assertThat(result).bodyJson().extractingPath("$.weighted_rate").isNull();
+        assertThat(result).bodyJson().extractingPath("$.dscr").isNull();
+        assertThat(result).bodyJson().extractingPath("$.dscr_disp").isNull();
+        assertThat(result).bodyJson().extractingPath("$.runway_months").isNull();
+    }
+
+    @Test
+    void unfundedAmountReturns201WithFundingFeasibleFalse() {
+        // Case C 페르소나 — 담보 없음, fund_gap 61592 중 51000만 조달돼 10592 미충당.
+        UUID reportId = saveLocationReport(new BigDecimal("2800"), new BigDecimal("4200"));
+        String body = """
+                {
+                  "report_id": "%s",
+                  "specialty": "정형외과",
+                  "equity": 8000,
+                  "age": 35,
+                  "income": 8000,
+                  "css_grade": "1~2"
+                }
+                """.formatted(reportId);
+
+        var result = mockMvc.post().uri("/api/v1/analysis/finance")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+
+        // 미충당잔액이 남아도 4xx가 아니라 201이다 — 리포트 자체가 산출물이기 때문(5장).
+        assertThat(result).hasStatus(201);
+        assertThat(result).bodyJson().extractingPath("$.funding_feasible").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.unfunded_amount").isEqualTo(10592);
+    }
+
+    @Test
+    void ageOmittedUsesStandardGuaranteeFeeNotYouthRate() {
+        // age를 아예 안 보내면 청년특례(0.3%) 대신 등급별 요율(1.25%)이 적용돼야 한다.
+        UUID reportId = saveLocationReport(new BigDecimal("2800"), new BigDecimal("4200"));
+        String body = """
+                {
+                  "report_id": "%s",
+                  "specialty": "정형외과",
+                  "equity": 8000,
+                  "collateral_yn": true,
+                  "collateral_region": "노원구",
+                  "collateral_value": 40000,
+                  "income": 8000,
+                  "css_grade": "1~2"
+                }
+                """.formatted(reportId);
+
+        var result = mockMvc.post().uri("/api/v1/analysis/finance")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+
+        assertThat(result).hasStatus(201);
+        // Case A(청년특례, age=35)의 weighted_rate는 5.1592였다 — g가 1.25%로 오르면
+        // (16000×4.2 + 21000×5.75 + 24592×6.09) / 61592 = 5.4831로 정확히 달라져야 한다.
+        assertThat(result).bodyJson().extractingPath("$.weighted_rate").isEqualTo(5.4831);
+    }
 }

@@ -1,6 +1,7 @@
 package com.example.site_to_finance_server.location.service;
 
 import com.example.site_to_finance_server.common.Specialty;
+import com.example.site_to_finance_server.common.exception.DomainException;
 import com.example.site_to_finance_server.finance.calculator.CapitalNeedCalculator;
 import com.example.site_to_finance_server.finance.calculator.CostReference;
 import com.example.site_to_finance_server.finance.calculator.FinanceMath;
@@ -74,6 +75,7 @@ public class LocationAnalysisService {
     }
 
     private LocationReport persistLocationReport(Specialty specialty, CandidateZone candidate) {
+        validateRevenueRange(candidate);
         Instant now = Instant.now();
         LocationReport report = new LocationReport(
                 UUID.randomUUID(),
@@ -90,6 +92,24 @@ public class LocationAnalysisService {
                 now,
                 now.plus(REPORT_TTL_HOURS, ChronoUnit.HOURS));
         return locationReportRepository.save(report);
+    }
+
+    /**
+     * finance-spec.md 5장 — {@code rev_month_min/max}는 재무 체인 전체가 의존하는
+     * 값이라 누락·역전·0 이하를 폴백 없이 400으로 거부한다. 인터페이스①은 원래 AI
+     * 모듈 응답을 검증하는 규칙이지만, 이 서비스에서 그 값을 만드는 게
+     * {@link com.example.site_to_finance_server.location.port.StaticDatasetLocationScoringAdapter}이므로
+     * 여기서 같은 규칙을 적용한다 — 데이터셋 품질 문제가 있어도 조용히 넘어가지 않는다.
+     */
+    private void validateRevenueRange(CandidateZone candidate) {
+        BigDecimal min = candidate.revMonthMin();
+        BigDecimal max = candidate.revMonthMax();
+        if (min == null || max == null || min.compareTo(BigDecimal.ZERO) <= 0 || max.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new DomainException("rev_month_min/max가 누락되었거나 0 이하입니다: " + candidate.zoneId());
+        }
+        if (min.compareTo(max) > 0) {
+            throw new DomainException("rev_month_min이 rev_month_max보다 큽니다: " + candidate.zoneId());
+        }
     }
 
     /** budget은 계산에 안 쓰고, 여기 진단문 생성(적합성 안내)에만 참고로 쓴다. */

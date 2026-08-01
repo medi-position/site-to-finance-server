@@ -212,6 +212,12 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 ✅ 완료   Case E 속성 테스트 — `RepaymentInvariantTest`(무작위 5,000회, 시드 고정)로
           "거치후 ≥ 거치중" 불변식 검증. `DscrCalculator`의 `max()` 유지 근거도 주석으로 남김.
 
+✅ 완료   Case F 엣지케이스 API 레벨 검증 — 전액 자기자본(null 3개+N/A), 미충당잔액(201+
+          funding_feasible false), age 누락(청년특례 미적용 → weighted_rate 5.4831로
+          변경 확인)을 `FinanceReportControllerTest`에 추가. `LocationAnalysisService`에도
+          `rev_month_min/max` 누락·역전·0 이하 방어 검증을 추가했다
+          (`LocationAnalysisServiceValidationTest`, Mockito로 나쁜 값 주입).
+
 미정      `region_regulation`은 노원구 19개 동만 시딩됨. 노원구 밖 담보물 소재지는
           여전히 매핑이 없어 보수적으로 규제지역 처리하는 폴백에 의존한다
           (전국 단위 데이터가 있어야 완전히 해소됨).
@@ -239,6 +245,7 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 - [x] 지역명 → 규제여부 매핑 — 노원구 19개 동만 (전국 확장은 미완, 아래 참고)
 - [x] Case E 속성 테스트 — 런웨이 분모 불변식 (`RepaymentInvariantTest`)
 - [x] `reasons` 구조체 — `ReasonsAssembler` + `FinanceReport`/`FinanceReportResponse` 반영
+- [x] Case F 엣지케이스 API 레벨 검증 (전액 자기자본·미충당잔액·age 누락·rev_month 방어)
 - [ ] LLM 해석 레이어 프롬프트/연동 설계 (모델 ID 재확인 선행 필요)
 - [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
       `revenue_estimate.py`/`explain.py` 산출물 추가 요청
