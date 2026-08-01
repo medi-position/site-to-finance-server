@@ -28,28 +28,50 @@
 
 ```bash
 ./gradlew build          # 컴파일 + 테스트
-./gradlew test           # 테스트만
-./gradlew test --tests '*FinanceCalculatorTest'   # 금융 로직만
+./gradlew test           # 테스트만 (24개, 전부 H2로 동작 — MySQL 불필요)
+./gradlew test --tests '*FinanceChainGoldenTest'   # 골든 케이스(A~J)만
 ```
 
 **금융 계산 로직을 수정했다면 반드시 `./gradlew test` 통과 후 작업을 마칠 것.**
 `docs/finance-spec.md` 6절의 골든 케이스가 깨지면 수정이 잘못된 것이다 — 기대값을 고치지 말고
 코드를 고쳐라. 기대값 자체를 바꿔야 한다고 판단되면 작업을 멈추고 사람에게 확인받는다.
 
+**로컬 MySQL 기동** (테스트엔 필요 없음, 실행/수동 확인 시에만):
+
+```bash
+docker compose up -d      # site-to-finance-mysql, 호스트 포트 3309
+./gradlew bootRun         # 앱 기동 시 location-score-nowon.json(11,728행) 자동 적재
+```
+
 ## 프로젝트 구조
 
 ```
 src/main/java/com/example/site_to_finance_server/
   SiteToFinanceServerApplication.java
-  common/          공통 타입(Money, Rate), 예외, 응답 래퍼
-  location/        Phase 1 — 입지 리포트, AI 모듈 연동 포트
-  finance/         Phase 2 — 결정론 계산 (6단계)
-    calculator/      단계별 계산기 (순수 함수, Spring 의존성 없음)
-    config/          FinanceAssumptions (@ConfigurationProperties)
-  llm/             해석문 생성 (실패해도 리포트는 성립해야 함)
-  report/          Phase 1/2 리포트 조립·영속화
+  common/
+    Specialty.java         진료과 4종 (Phase 1/2 표기 3종을 별칭으로 흡수)
+    config/SecurityConfig  permitAll + CORS (인증 없음, 대회 데모 범위)
+    exception/             DomainException(400) · ReportNotFoundException(404) · 핸들러
+  location/                Phase 1 — 입지 추천
+    port/                  LocationScoringPort + StaticDatasetLocationScoringAdapter
+                            (+ LocationScoreDatasetLoader: 기동 시 JSON → DB 적재)
+    dto/, service/, controller/   POST /api/v1/analysis/location
+  finance/                 Phase 2 — 결정론 계산 (6단계, 순수 함수)
+    calculator/            CapitalNeed·FundingLimit·SinboGuarantee·WaterfallAllocation·
+                            Repayment·Dscr 6개 계산기. Spring 의존성 없음
+    config/FinanceAssumptions   @ConfigurationProperties, 3절③ 상수 전체
+  llm/                     ⛔ 미착수 — 해석문 생성 (실패해도 리포트는 성립해야 함)
+  report/
+    entity/                specialty_cost_reference · region_regulation ·
+                            location_report · finance_report · location_score_point
+    repository/, dto/, service/, controller/   POST /api/v1/analysis/finance
 src/main/resources/
-  application.yaml
+  application.yaml         datasource(MySQL)·finance 상수·jackson SNAKE_CASE
+  data.sql                 COST_TABLE 4종 + region_regulation 19개 동 (MySQL 문법)
+  location-score-nowon.json   노원 격자 11,728행 (AI팀 nowon_scores.json 변환)
+src/test/resources/
+  test-data.sql            data.sql과 동일 값의 H2 MERGE 버전 — 절대 따로 놀게 두지 말 것
+docker-compose.yml         로컬 MySQL (호스트 포트 3309, 이 머신의 다른 프로젝트와 충돌 회피)
 ```
 
 ## 레이어 경계 — 절대 위반 금지
@@ -93,6 +115,25 @@ src/main/resources/
 - **외부 JSON은 snake_case, Java 내부는 camelCase.** 전역 `PropertyNamingStrategies.SNAKE_CASE` 적용.
   필드별 `@JsonProperty` 남발 금지 — 전역 정책으로 통일한다.
 - 도메인 용어는 명세서 표기를 그대로 쓴다: `fundGap`, `revMonthMin`, `dscr`, `runwayMonths`
+- ⚠ **숫자 앞에 camelCase 경계가 없는 필드명은 SNAKE_CASE 전략이 못 쪼갠다.**
+  `survival5y` → `survival5y`로 그대로 나간다(`survival_5y`가 아님). 실제 API 호출로
+  잡은 버그다 — `pd1y`·`survival5y` 류는 반드시 `@JsonProperty("pd_1y")`로 명시할 것.
+
+### Spring Boot 4.0 / Jackson 3 함정 (이번 포팅에서 실제로 걸림)
+
+- **`@DataJpaTest`/`@AutoConfigureMockMvc`/`@AutoConfigureTestDatabase` 패키지가 이동했다.**
+  `org.springframework.boot.test.autoconfigure.*`가 아니라 각각
+  `org.springframework.boot.data.jpa.test.autoconfigure` /
+  `org.springframework.boot.webmvc.test.autoconfigure` /
+  `org.springframework.boot.jdbc.test.autoconfigure`다.
+- **Jackson이 3.x다.** `jackson-databind`/`jackson-core`는 `tools.jackson.*`로 groupId·패키지가
+  바뀌었다(`tools.jackson.databind.ObjectMapper`). `jackson-annotations`(`@JsonProperty` 등)만
+  `com.fasterxml.jackson.annotation`에 남아 있다. `com.fasterxml.jackson.databind.ObjectMapper`를
+  쓰려고 하면 컴파일 자체가 안 된다.
+- **`classpath:data.sql`이 main/test 양쪽에 같은 이름으로 있으면 항상 main 쪽이 실행된다.**
+  test 리소스가 클래스패스에서 먼저 온다고 기대하면 안 된다. H2용 시딩은 다른 파일명
+  (`test-data.sql`)으로 만들고 `@TestPropertySource(properties =
+  "spring.sql.init.data-locations=classpath:test-data.sql")`로 명시 지정해야 한다.
 
 ### 상수
 
@@ -138,19 +179,40 @@ AI팀 저장소(`~/Desktop/site-to-finance`)에 **금융 체인 6단계가 이�
 python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 — 포팅 결과를 이것과 대조
 ```
 
-## 착수 순서 (현재 위치)
+## 현재 상태 (2026-08-01 기준)
 
 ```
-✅ 착수 가능   1~6단계 금융 결정론 로직 전체 — 참조표 실측값 확보 완료.
-              Python 레퍼런스를 Java로 포팅한다. 골든 케이스 A~I로 검증.
+✅ 완료   DB 스키마 — 엔티티 5개(위 프로젝트 구조 참고), MySQL 연동(docker-compose),
+          COST_TABLE·노원구 19개 동 규제여부 시딩.
 
-✅ 착수 가능   Phase 1 데이터 계약 — 입력(`specialty`/`budget`/`preferred_zones`)·히트맵·
-              후보구역 Top-N 전부 확정(`finance-spec.md` 1절 "Phase 1 계약"). 단 아래
-              3개는 여전히 열려 있어 착수 전 확인 필요: `factors` 노출 여부·Phase 1 포트
-              설계(`LocationScoringPort` 미정)·`budget` 3필드 세분화 여부.
+✅ 완료   금융 결정론 로직 1~6단계 — finance/calculator/**, 골든 케이스 A~D·H~J
+          (FinanceChainGoldenTest)로 검증 완료.
 
-⛔ 미착수      API 엔드포인트 명세(경로·메서드·JSON 예시) — 컨트롤러 작업 전 확정 필요.
-              임의로 경로를 정하지 말 것.
+✅ 완료   Phase 2 API — POST /api/v1/analysis/finance. report_id 조회·만료(404),
+          담보 필수값 누락(400) 등 5장 엣지케이스 처리. 실제 MySQL로 end-to-end 확인.
+
+✅ 완료   Phase 1 API — POST /api/v1/analysis/location. `LocationScoringPort`
+          뒤에 `StaticDatasetLocationScoringAdapter`를 둬서 AI팀이 내보낸 정적
+          데이터셋(`location-score-nowon.json`, 11,728행 실측 survival_5y/pd_1y/
+          surv_pct)을 조회한다 — 노원구 파일럿 범위가 고정·유한하고 매출 추정도
+          시드 고정 몬테카를로라 실시간 Python 서비스 호출이 필요 없다는 결정.
+          ⚠ `rev_month_min/max`·`factors`는 아직 진료과별 flat 임시값/빈 배열이다
+          (원본 파일에 없음 — AI팀이 revenue_estimate.py/explain.py 산출물을
+          추가로 내보내면 `location-score-nowon.json`만 교체하면 됨).
+
+⛔ 미착수  LLM 해석 레이어 — 모델 ID 확인 필요. AI팀은 `claude-sonnet-4-6`이 유효하다고
+          주장하지만, 현재 확인된 유효 모델은 `claude-sonnet-5`/`claude-opus-5`/
+          `claude-fable-5`/`claude-haiku-4-5-20251001`뿐이다. 착수 전 반드시 재확인.
+
+⛔ 미착수  `reasons` 구조체(`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/
+          `inflation`/`survival`) — LLM 프롬프트 근거용, LLM 레이어보다 먼저 준비 가능.
+
+⛔ 미착수  Case E 속성 테스트 — 런웨이 분모(`max(거치중, 거치후)`) 불변식을
+          `docs/finance-spec.md` 6절이 요구하는 대로 property-based test로 박아두기.
+
+미정      `region_regulation`은 노원구 19개 동만 시딩됨. 노원구 밖 담보물 소재지는
+          여전히 매핑이 없어 보수적으로 규제지역 처리하는 폴백에 의존한다
+          (전국 단위 데이터가 있어야 완전히 해소됨).
 ```
 
 ## 에이전트 작업 규칙
@@ -169,8 +231,15 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 
 ## TODO
 
-- [ ] DB 스키마 설계 (JPA 엔티티 — 저장 대상은 `docs/finance-spec.md` 7절 참고)
-- [ ] LLM 해석 레이어 프롬프트/연동 설계
-- [ ] Phase 1 API 설계 (히트맵·후보구역 Top-N — 데이터 계약은 확정됨, 엔드포인트·포트 설계만 남음)
-- [ ] Phase 2 API 설계 (통합 자금 리포트)
-- [ ] 지역명 → 규제여부 매핑 테이블 신규 작성 (2025.10.15 지정 기준, `zone_id`의 SGIS 코드로 키잉)
+- [x] DB 스키마 설계 (JPA 엔티티 5개, MySQL 연동)
+- [x] Phase 1 API (`POST /api/v1/analysis/location`, 정적 데이터셋 어댑터)
+- [x] Phase 2 API (`POST /api/v1/analysis/finance`)
+- [x] 지역명 → 규제여부 매핑 — 노원구 19개 동만 (전국 확장은 미완, 아래 참고)
+- [ ] LLM 해석 레이어 프롬프트/연동 설계 (모델 ID 재확인 선행 필요)
+- [ ] `reasons` 구조체 — LLM 근거 문장 조각
+- [ ] Case E 속성 테스트 — 런웨이 분모 불변식
+- [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
+      `revenue_estimate.py`/`explain.py` 산출물 추가 요청
+- [ ] `region_regulation` 전국 확장 — 현재 노원구 밖은 보수적 폴백(규제지역 처리)에 의존
+- [ ] API 엔드포인트 경로 프론트팀 확정 — 현재 `/api/v1/analysis/{location,finance}`는
+      AI팀 Phase 1 계약과 짝을 맞춘 제안값. 다른 경로로 합의되면 컨트롤러 애노테이션만 수정
