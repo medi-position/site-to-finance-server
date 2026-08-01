@@ -200,9 +200,11 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
           (원본 파일에 없음 — AI팀이 revenue_estimate.py/explain.py 산출물을
           추가로 내보내면 `location-score-nowon.json`만 교체하면 됨).
 
-⛔ 미착수  LLM 해석 레이어 — 모델 ID 확인 필요. AI팀은 `claude-sonnet-4-6`이 유효하다고
-          주장하지만, 현재 확인된 유효 모델은 `claude-sonnet-5`/`claude-opus-5`/
-          `claude-fable-5`/`claude-haiku-4-5-20251001`뿐이다. 착수 전 반드시 재확인.
+🅧 보류    LLM 해석 레이어 — `feature/llm-interpretation` 브랜치에 구현 완료(`GeminiLlmAdapter`,
+          Claude는 유료라 Gemini로 결정). 실제로 확보한 키 2개가 전부 무료 티어가
+          아니라 선불 크레딧 방식이라 429(RESOURCE_EXHAUSTED)로 막혀 병합 보류 중.
+          무료 티어 키 확보되면 그 브랜치에서 이어서 검증 후 PR. `main`은 이 레이어
+          없이도 완결된다(`llm_summary` 필드 자체가 없음 — 병합 전까지는 정상).
 
 ✅ 완료   `reasons` 구조체 — `ReasonsAssembler`가 계산기 결과값만으로 6개 필드
           (`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/`inflation`/`survival`)를
@@ -246,7 +248,7 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
 - [x] Case E 속성 테스트 — 런웨이 분모 불변식 (`RepaymentInvariantTest`)
 - [x] `reasons` 구조체 — `ReasonsAssembler` + `FinanceReport`/`FinanceReportResponse` 반영
 - [x] Case F 엣지케이스 API 레벨 검증 (전액 자기자본·미충당잔액·age 누락·rev_month 방어)
-- [ ] LLM 해석 레이어 프롬프트/연동 설계 (모델 ID 재확인 선행 필요)
+- [~] LLM 해석 레이어 — `feature/llm-interpretation`에 구현 완료, 무료 티어 키 확보 전까지 병합 보류
 - [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
       `revenue_estimate.py`/`explain.py` 산출물 추가 요청
 - [ ] `region_regulation` 전국 확장 — 현재 노원구 밖은 보수적 폴백(규제지역 처리)에 의존
