@@ -1,0 +1,25 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: site-to-finance-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: site_to_finance
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      # 호스트 3306은 이 머신에서 다른 프로젝트 MySQL 컨테이너들과 자주 충돌한다
+      # (mysql-todo=3307, mysql-minilog=3308 관례) — 3309로 피해서 잡는다.
+      - "3309:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:

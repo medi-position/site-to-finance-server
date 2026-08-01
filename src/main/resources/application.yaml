@@ -1,3 +1,18 @@
 spring:
   application:
     name: site-to-finance-server
+  datasource:
+    # MySQL. 로컬 기본값은 docker-compose.yml의 mysql 서비스와 일치한다.
+    # 다른 환경(운영 RDS 등)은 환경변수로 덮어쓸 것 — 값을 여기 하드코딩하지 않는다.
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3309}/${MYSQL_DATABASE:site_to_finance}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USER:app}
+    password: ${MYSQL_PASSWORD:app}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
