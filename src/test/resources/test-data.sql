@@ -17,3 +17,25 @@ MERGE INTO specialty_cost_reference (specialty, interior_raw, equip_raw, k_inter
 MERGE INTO specialty_cost_reference (specialty, interior_raw, equip_raw, k_interior, k_equip, last_verified_at)
     KEY (specialty)
     VALUES ('ORIENTAL_MEDICINE', 6500, 0, 1.00, 1.00, DATE '2026-07-31');
+
+-- 노원구 행정동 19개 규제여부 매핑 — src/main/resources/data.sql과 동일 값(H2 MERGE 문법).
+MERGE INTO region_regulation (dong_name, regulated, effective_date) KEY (dong_name) VALUES
+    ('월계1동', true, DATE '2025-10-15'),
+    ('월계2동', true, DATE '2025-10-15'),
+    ('월계3동', true, DATE '2025-10-15'),
+    ('공릉1동', true, DATE '2025-10-15'),
+    ('공릉2동', true, DATE '2025-10-15'),
+    ('하계1동', true, DATE '2025-10-15'),
+    ('하계2동', true, DATE '2025-10-15'),
+    ('중계본동', true, DATE '2025-10-15'),
+    ('중계1동', true, DATE '2025-10-15'),
+    ('중계2·3동', true, DATE '2025-10-15'),
+    ('중계4동', true, DATE '2025-10-15'),
+    ('상계1동', true, DATE '2025-10-15'),
+    ('상계2동', true, DATE '2025-10-15'),
+    ('상계3·4동', true, DATE '2025-10-15'),
+    ('상계5동', true, DATE '2025-10-15'),
+    ('상계6·7동', true, DATE '2025-10-15'),
+    ('상계8동', true, DATE '2025-10-15'),
+    ('상계9동', true, DATE '2025-10-15'),
+    ('상계10동', true, DATE '2025-10-15');
