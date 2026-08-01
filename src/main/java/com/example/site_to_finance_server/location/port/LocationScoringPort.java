@@ -5,10 +5,11 @@ import com.example.site_to_finance_server.location.LocationScoringResult;
 
 /**
  * 히트맵·후보구역 산출 경로 — AI/입지 모듈(Cox 생존모형, 배후인구 기반 매출추정)
- * 결합 지점. 실 연동(Python 서비스 호출 등)이 결정되기 전까지는
- * {@link FixtureLocationScoringAdapter}만 쓴다. 연동이 확정되면 이 인터페이스의
- * 구현체만 교체하면 되고, 컨트롤러·서비스·엔티티는 손대지 않는다
- * ({@code RevenueEstimatePort}와 동일한 패턴, finance-spec.md 3절 참고).
+ * 결합 지점. 노원구 파일럿 범위가 고정·유한하고 매출 추정도 시드 고정 몬테카를로라
+ * 실시간 서비스 호출 없이 {@link StaticDatasetLocationScoringAdapter}가 AI팀이
+ * 내보낸 정적 데이터셋을 조회하는 것으로 충분하다는 결정에 따른 구현이다. 노원구
+ * 밖으로 확장하거나 모델이 실시간으로 갱신돼야 하면 이 인터페이스의 구현체만
+ * 교체하면 된다({@code RevenueEstimatePort}와 동일한 패턴, finance-spec.md 3절 참고).
  */
 public interface LocationScoringPort {
 

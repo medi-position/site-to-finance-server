@@ -38,3 +38,30 @@ INSERT INTO specialty_cost_reference (specialty, interior_raw, equip_raw, k_inte
         k_interior = VALUES(k_interior),
         k_equip = VALUES(k_equip),
         last_verified_at = VALUES(last_verified_at);
+
+-- 노원구 행정동 19개 규제여부 매핑 (finance-spec.md 3절 ③ "노원구 규제지역 편입",
+-- 2025.10.15 대책으로 노원구 전역이 규제지역 확정 — location-spec.md 3.2 SGIS 목록과 동일).
+-- 노원구 밖 지역은 여전히 매핑이 없어 서비스 코드가 보수적으로 규제지역(40%) 처리한다.
+INSERT INTO region_regulation (dong_name, regulated, effective_date) VALUES
+    ('월계1동', true, DATE '2025-10-15'),
+    ('월계2동', true, DATE '2025-10-15'),
+    ('월계3동', true, DATE '2025-10-15'),
+    ('공릉1동', true, DATE '2025-10-15'),
+    ('공릉2동', true, DATE '2025-10-15'),
+    ('하계1동', true, DATE '2025-10-15'),
+    ('하계2동', true, DATE '2025-10-15'),
+    ('중계본동', true, DATE '2025-10-15'),
+    ('중계1동', true, DATE '2025-10-15'),
+    ('중계2·3동', true, DATE '2025-10-15'),
+    ('중계4동', true, DATE '2025-10-15'),
+    ('상계1동', true, DATE '2025-10-15'),
+    ('상계2동', true, DATE '2025-10-15'),
+    ('상계3·4동', true, DATE '2025-10-15'),
+    ('상계5동', true, DATE '2025-10-15'),
+    ('상계6·7동', true, DATE '2025-10-15'),
+    ('상계8동', true, DATE '2025-10-15'),
+    ('상계9동', true, DATE '2025-10-15'),
+    ('상계10동', true, DATE '2025-10-15')
+    ON DUPLICATE KEY UPDATE
+        regulated = VALUES(regulated),
+        effective_date = VALUES(effective_date);
