@@ -4,6 +4,7 @@
 
 이 문서는 **작업 규약**만 담는다. 도메인 로직·수식·필드·기대값은 전부
 **`docs/finance-spec.md`** 에 있다. 금융 계산이나 인터페이스를 건드리기 전에 반드시 읽을 것.
+기동·배포 방법(사용자용)은 [`README.md`](README.md) 참고.
 
 | 절 | 내용 |
 | --- | --- |
@@ -71,7 +72,8 @@ src/main/resources/
   location-score-nowon.json   노원 격자 11,728행 (AI팀 nowon_scores.json 변환)
 src/test/resources/
   test-data.sql            data.sql과 동일 값의 H2 MERGE 버전 — 절대 따로 놀게 두지 말 것
-docker-compose.yml         로컬 MySQL (호스트 포트 3309, 이 머신의 다른 프로젝트와 충돌 회피)
+docker-compose.yml         mysql(로컬 개발, 3309) + app(배포용 — 로컬에선 보통 안 씀)
+Dockerfile                 멀티스테이지 빌드(gradle → JRE). docker-compose app 서비스가 사용
 ```
 
 ## 레이어 경계 — 절대 위반 금지
