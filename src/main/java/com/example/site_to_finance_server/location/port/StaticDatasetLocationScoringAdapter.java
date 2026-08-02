@@ -94,7 +94,8 @@ public class StaticDatasetLocationScoringAdapter implements LocationScoringPort 
                 point.getRevMonthMin(),
                 point.getRevMonthMax(),
                 point.getDepositEst(),
-                parseFactors(point.getFactorsJson()));
+                parseFactors(point.getFactorsJson()),
+                null);
     }
 
     private List<FactorContribution> parseFactors(String factorsJson) {

@@ -25,7 +25,7 @@ class LocationAnalysisControllerTest {
     private MockMvcTester mockMvc;
 
     @Test
-    void createsLocationReportWithTop1Candidate() {
+    void createsLocationReportForEveryCandidate() {
         String body = """
                 {
                   "specialty": "정형외과·재활의학과",
@@ -45,6 +45,9 @@ class LocationAnalysisControllerTest {
         assertThat(result).bodyJson().extractingPath("$.candidates[0].rank").isEqualTo(1);
         assertThat(result).bodyJson().extractingPath("$.location_report.mode").isEqualTo("template");
         assertThat(result).bodyJson().extractingPath("$.location_report.report_id").isNotNull();
+        for (int i = 0; i < 5; i++) {
+            assertThat(result).bodyJson().extractingPath("$.candidates[%d].report_id".formatted(i)).isNotNull();
+        }
     }
 
     @Test
@@ -89,15 +92,53 @@ class LocationAnalysisControllerTest {
         assertThat(phase2Result).bodyJson().extractingPath("$.total_need").isEqualTo(69592);
     }
 
+    @Test
+    void nonTop1CandidateReportIdAlsoWorksInPhase2() {
+        String phase1Body = """
+                {"specialty": "정형외과"}
+                """;
+        var phase1Result = mockMvc.post().uri("/api/v1/analysis/location")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(phase1Body)
+                .exchange();
+        assertThat(phase1Result).hasStatus(200);
+
+        String rank2ReportId = extractNthReportId(phase1Result, 2);
+
+        String phase2Body = """
+                {
+                  "report_id": "%s",
+                  "specialty": "정형외과",
+                  "equity": 8000
+                }
+                """.formatted(rank2ReportId);
+
+        var phase2Result = mockMvc.post().uri("/api/v1/analysis/finance")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(phase2Body)
+                .exchange();
+
+        assertThat(phase2Result).hasStatus(201);
+    }
+
     private String extractReportId(org.springframework.test.web.servlet.assertj.MvcTestResult result) {
+        return extractNthReportId(result, 1);
+    }
+
+    /** candidates 배열 안의 report_id는 등장 순서 = rank 순서라, n번째 매치가 candidates[n-1].report_id다. */
+    private String extractNthReportId(org.springframework.test.web.servlet.assertj.MvcTestResult result, int n) {
         try {
             String body = result.getResponse().getContentAsString();
             java.util.regex.Matcher matcher =
                     java.util.regex.Pattern.compile("\"report_id\":\"([^\"]+)\"").matcher(body);
-            if (!matcher.find()) {
-                throw new IllegalStateException("응답에서 report_id를 찾을 수 없습니다: " + body);
+            String match = null;
+            for (int i = 0; i < n; i++) {
+                if (!matcher.find()) {
+                    throw new IllegalStateException("응답에서 %d번째 report_id를 찾을 수 없습니다: %s".formatted(n, body));
+                }
+                match = matcher.group(1);
             }
-            return matcher.group(1);
+            return match;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
