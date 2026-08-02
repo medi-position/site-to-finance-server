@@ -21,5 +21,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # 로컬 개발은 이 서비스 없이 mysql만 띄우고 ./gradlew bootRun으로 앱을 돌리는 게
+  # 더 빠르다(재빌드 없이 코드 반영). 이 서비스는 배포 환경(Oracle Cloud VM 등)에서
+  # `docker compose up -d --build`로 앱+DB를 한 번에 띄울 때 쓴다.
+  app:
+    build: .
+    container_name: site-to-finance-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: site_to_finance
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+    ports:
+      - "8080:8080"
+
 volumes:
   mysql-data:
