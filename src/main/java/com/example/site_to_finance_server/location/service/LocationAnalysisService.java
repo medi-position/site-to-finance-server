@@ -27,8 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Phase 1 오케스트레이션. {@link LocationScoringPort}(현재는
  * {@link com.example.site_to_finance_server.location.port.FixtureLocationScoringAdapter})가
- * 내준 후보 중 1순위 구역만 {@link LocationReport}로 저장해 report_id를 발급한다
- * (다중 후보 각각의 report_id 지원은 후속 과제).
+ * 내준 후보 전부를 각각 {@link LocationReport}로 저장해 후보별 report_id를 발급한다
+ * (finance-spec.md 1절 "후보구역이 여러 개면 구역별로 report_id가 다르다" — 프론트가
+ * Top-N 중 하나를 골라 그 report_id로 바로 Phase 2를 부를 수 있어야 한다).
  */
 @Service
 public class LocationAnalysisService {
@@ -60,18 +61,21 @@ public class LocationAnalysisService {
             return new LocationAnalysisResponse(scoring.heatmap(), List.of(), null);
         }
 
-        CandidateZone topCandidate = scoring.candidates().stream()
+        List<CandidateZone> candidatesWithReportId = scoring.candidates().stream()
+                .map(candidate -> candidate.withReportId(
+                        persistLocationReport(request.specialty(), candidate).getReportId()))
+                .toList();
+
+        CandidateZone topCandidate = candidatesWithReportId.stream()
                 .filter(c -> c.rank() == 1)
                 .findFirst()
-                .orElse(scoring.candidates().get(0));
-
-        LocationReport locationReport = persistLocationReport(request.specialty(), topCandidate);
+                .orElse(candidatesWithReportId.get(0));
 
         String text = buildDiagnosisText(request, topCandidate);
         LocationReportSummary summary =
-                new LocationReportSummary(locationReport.getReportId(), "template", text, Instant.now());
+                new LocationReportSummary(topCandidate.reportId(), "template", text, Instant.now());
 
-        return new LocationAnalysisResponse(scoring.heatmap(), scoring.candidates(), summary);
+        return new LocationAnalysisResponse(scoring.heatmap(), candidatesWithReportId, summary);
     }
 
     private LocationReport persistLocationReport(Specialty specialty, CandidateZone candidate) {

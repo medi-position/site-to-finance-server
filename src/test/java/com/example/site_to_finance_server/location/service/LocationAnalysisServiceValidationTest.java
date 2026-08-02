@@ -50,7 +50,7 @@ class LocationAnalysisServiceValidationTest {
         return new CandidateZone(
                 "zone-1", 1, new BigDecimal("37.6"), new BigDecimal("127.0"), "테스트동",
                 new BigDecimal("0.85"), new BigDecimal("0.04"), new BigDecimal("0.5"),
-                revMin, revMax, new BigDecimal("10000"), List.of());
+                revMin, revMax, new BigDecimal("10000"), List.of(), null);
     }
 
     private LocationAnalysisRequest requestFor(Specialty specialty) {
@@ -97,5 +97,26 @@ class LocationAnalysisServiceValidationTest {
         var response = service().analyze(requestFor(Specialty.ORTHOPEDICS));
 
         assertThat(response.locationReport()).isNotNull();
+        assertThat(response.candidates()).hasSize(1);
+        assertThat(response.candidates().get(0).reportId()).isEqualTo(response.locationReport().reportId());
+    }
+
+    @Test
+    void everyCandidateGetsItsOwnReportId() {
+        var first = candidateWith(new BigDecimal("2800"), new BigDecimal("4200"));
+        var second = new CandidateZone(
+                "zone-2", 2, new BigDecimal("37.6"), new BigDecimal("127.0"), "테스트동2",
+                new BigDecimal("0.80"), new BigDecimal("0.05"), new BigDecimal("0.4"),
+                new BigDecimal("2500"), new BigDecimal("3900"), new BigDecimal("10000"), List.of(), null);
+        when(locationScoringPort.score(Specialty.ORTHOPEDICS, null))
+                .thenReturn(new LocationScoringResult(List.of(), List.of(first, second)));
+        when(locationReportRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service().analyze(requestFor(Specialty.ORTHOPEDICS));
+
+        assertThat(response.candidates()).hasSize(2);
+        assertThat(response.candidates().get(0).reportId()).isNotNull();
+        assertThat(response.candidates().get(1).reportId()).isNotNull();
+        assertThat(response.candidates().get(0).reportId()).isNotEqualTo(response.candidates().get(1).reportId());
     }
 }
