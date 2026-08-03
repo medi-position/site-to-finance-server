@@ -2,6 +2,9 @@ package com.example.site_to_finance_server.report.dto;
 
 import com.example.site_to_finance_server.common.Specialty;
 import com.example.site_to_finance_server.finance.calculator.CssGrade;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -15,15 +18,16 @@ import java.util.UUID;
 public record FinanceReportRequest(
         @NotNull UUID reportId,
         @NotNull Specialty specialty,
-        @NotNull BigDecimal equity,
+        @NotNull @DecimalMin(value = "0", message = "equity는 0 이상이어야 합니다") BigDecimal equity,
         Boolean collateralYn,
         String collateralRegion,
-        BigDecimal collateralValue,
+        @DecimalMin(value = "0", message = "collateral_value는 0 이상이어야 합니다") BigDecimal collateralValue,
         String collateralHousingStatus,
-        Integer age,
-        BigDecimal income,
+        @Min(value = 1, message = "age는 1 이상이어야 합니다")
+        @Max(value = 120, message = "age는 120 이하여야 합니다") Integer age,
+        @DecimalMin(value = "0", message = "income은 0 이상이어야 합니다") BigDecimal income,
         CssGrade cssGrade,
-        BigDecimal existingCredit) {
+        @DecimalMin(value = "0", message = "existing_credit은 0 이상이어야 합니다") BigDecimal existingCredit) {
 
     public boolean hasCollateral() {
         return Boolean.TRUE.equals(collateralYn);
