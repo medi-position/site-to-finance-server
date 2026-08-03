@@ -4,19 +4,22 @@ services:
     container_name: site-to-finance-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: site_to_finance
-      MYSQL_USER: app
-      MYSQL_PASSWORD: app
+      # 값은 .env에서 온다(.env.example 참고) — 저장소에 실 비밀번호를 커밋하지 않는다.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env에 MYSQL_ROOT_PASSWORD를 설정하세요 — .env.example 참고}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-site_to_finance}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 설정하세요 — .env.example 참고}
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:
       # 호스트 3306은 이 머신에서 다른 프로젝트 MySQL 컨테이너들과 자주 충돌한다
       # (mysql-todo=3307, mysql-minilog=3308 관례) — 3309로 피해서 잡는다.
-      - "3309:3306"
+      # 127.0.0.1 바인딩 — 배포 VM에서 방화벽/NSG 설정과 무관하게 외부에서 DB에
+      # 직접 붙는 경로를 원천 차단한다. 로컬 개발 접속(localhost:3309)에는 영향 없다.
+      - "127.0.0.1:3309:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -34,11 +37,14 @@ services:
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
-      MYSQL_DATABASE: site_to_finance
-      MYSQL_USER: app
-      MYSQL_PASSWORD: app
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-site_to_finance}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 설정하세요 — .env.example 참고}
     ports:
-      - "8080:8080"
+      # 127.0.0.1 바인딩 — Caddy는 도커 네트워크 내부에서 app:8080으로 붙으므로
+      # 호스트에 8080을 공개로 열어둘 필요가 없다. 열어두면 HTTPS를 거치지 않고
+      # http://<IP>:8080으로 바로 붙는 경로가 생겨 Caddy의 HTTPS 종단이 무의미해진다.
+      - "127.0.0.1:8080:8080"
 
   # HTTPS 종단. Vercel(HTTPS)에 올린 프론트가 http:// 백엔드를 부르면 브라우저가
   # mixed content로 막기 때문에 필요하다. Caddy가 Let's Encrypt 인증서를 자동
