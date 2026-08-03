@@ -9,14 +9,6 @@
 
 두 Phase 사이 경계는 명확하다 — 입지 모듈(AI)은 매출·생존확률 등 **입력값만** 추정하고, 조달 배분·상환액·DSCR은 전부 **규칙 기반 계산**이다. 금액·금리 계산에는 생존확률이 관여하지 않는다.
 
-## 라이브 데모
-
-```
-https://131-186-34-136.sslip.io
-```
-
-Caddy가 Let's Encrypt로 자동 발급한 HTTPS 종단이다. 대회 데모 목적이라 **인증이 없다** — API를 아는 누구나 호출 가능하다(아래 "보안" 절 참고).
-
 ## API
 
 ### `POST /api/v1/analysis/location` — Phase 1 입지 추천
@@ -95,7 +87,3 @@ docker-compose.yml, Caddyfile, Dockerfile   배포 구성
 ## 도메인 로직 상세
 
 금융 계산 6단계(자금소요 → 조달한도 → 신보 심사 → 워터폴 배분 → 상환계획 → DSCR)의 수식·상수·엣지케이스 계약·골든 테스트 픽스처는 [`docs/finance-spec.md`](docs/finance-spec.md)에 정리되어 있다. 가정치는 전부 `application.yaml`에 출처와 최종 확인일을 명시해뒀다.
-
-## 보안 관련 참고
-
-대회 데모 범위이므로 인증이 없다(Spring Security는 CORS 설정 용도로만 사용). 개인정보 성격의 `income`, `css_grade`, `collateral_value`는 영속화하지 않으며, 리포트 스냅샷에는 파생 결과(한도·배분액)만 남는다.
