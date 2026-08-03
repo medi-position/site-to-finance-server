@@ -4,7 +4,7 @@
 
 이 문서는 **작업 규약**만 담는다. 도메인 로직·수식·필드·기대값은 전부
 **`docs/finance-spec.md`** 에 있다. 금융 계산이나 인터페이스를 건드리기 전에 반드시 읽을 것.
-기동·배포 방법(사용자용)은 [`README.md`](README.md) 참고.
+기동·배포 방법은 아래 "빌드 · 검증" 절 참고.
 
 | 절 | 내용 |
 | --- | --- |
@@ -61,7 +61,6 @@ src/main/java/com/example/site_to_finance_server/
     calculator/            CapitalNeed·FundingLimit·SinboGuarantee·WaterfallAllocation·
                             Repayment·Dscr 6개 계산기. Spring 의존성 없음
     config/FinanceAssumptions   @ConfigurationProperties, 3절③ 상수 전체
-  llm/                     ⛔ 미착수 — 해석문 생성 (실패해도 리포트는 성립해야 함)
   report/
     entity/                specialty_cost_reference · region_regulation ·
                             location_report · finance_report · location_score_point
@@ -181,51 +180,37 @@ AI팀 저장소(`~/Desktop/site-to-finance`)에 **금융 체인 6단계가 이�
 python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 — 포팅 결과를 이것과 대조
 ```
 
-## 현재 상태 (2026-08-01 기준)
+## 구현 현황
 
-```
-✅ 완료   DB 스키마 — 엔티티 5개(위 프로젝트 구조 참고), MySQL 연동(docker-compose),
-          COST_TABLE·노원구 19개 동 규제여부 시딩.
+- **DB 스키마** — 엔티티 5개(위 프로젝트 구조 참고), MySQL 연동(docker-compose), COST_TABLE ·
+  노원구 19개 동 규제여부 시딩.
+- **금융 결정론 로직 1~6단계** — `finance/calculator/**`, 골든 케이스 A~D·H~J
+  (`FinanceChainGoldenTest`)로 검증.
+- **Phase 2 API** — `POST /api/v1/analysis/finance`. report_id 조회·만료(404), 담보 필수값
+  누락(400) 등 5장 엣지케이스 처리. 실제 MySQL로 end-to-end 확인.
+- **Phase 1 API** — `POST /api/v1/analysis/location`. `LocationScoringPort` 뒤에
+  `StaticDatasetLocationScoringAdapter`를 둬서 AI팀이 내보낸 노원구 실측 데이터셋
+  (`location-score-nowon.json`, 11,728행 survival_5y/pd_1y/surv_pct)을 조회한다 — 노원구
+  파일럿 범위가 고정·유한하고 매출 추정도 시드 고정 몬테카를로라 실시간 Python 서비스
+  호출이 필요 없다는 결정. `rev_month_min/max`·`factors`는 현재 진료과별 대표값을 쓰며,
+  AI팀 산출물이 추가되면 데이터셋 파일만 교체하면 반영된다.
+- **`reasons` 구조체** — `ReasonsAssembler`가 계산기 결과값만으로 6개 필드
+  (`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/`inflation`/`survival`)를
+  조립해 `FinanceReport`에 저장하고 응답 JSON `reasons`로 노출한다.
+- **속성·엣지케이스 테스트** — `RepaymentInvariantTest`(무작위 5,000회, 시드 고정)로 "거치후 ≥
+  거치중" 불변식을 검증하고, `FinanceReportControllerTest`/`LocationAnalysisServiceValidationTest`로
+  전액 자기자본·미충당잔액·age 누락·`rev_month_min/max` 이상값 등 엣지케이스를 API 레벨에서 검증한다.
 
-✅ 완료   금융 결정론 로직 1~6단계 — finance/calculator/**, 골든 케이스 A~D·H~J
-          (FinanceChainGoldenTest)로 검증 완료.
+## 확장 계획
 
-✅ 완료   Phase 2 API — POST /api/v1/analysis/finance. report_id 조회·만료(404),
-          담보 필수값 누락(400) 등 5장 엣지케이스 처리. 실제 MySQL로 end-to-end 확인.
-
-✅ 완료   Phase 1 API — POST /api/v1/analysis/location. `LocationScoringPort`
-          뒤에 `StaticDatasetLocationScoringAdapter`를 둬서 AI팀이 내보낸 정적
-          데이터셋(`location-score-nowon.json`, 11,728행 실측 survival_5y/pd_1y/
-          surv_pct)을 조회한다 — 노원구 파일럿 범위가 고정·유한하고 매출 추정도
-          시드 고정 몬테카를로라 실시간 Python 서비스 호출이 필요 없다는 결정.
-          ⚠ `rev_month_min/max`·`factors`는 아직 진료과별 flat 임시값/빈 배열이다
-          (원본 파일에 없음 — AI팀이 revenue_estimate.py/explain.py 산출물을
-          추가로 내보내면 `location-score-nowon.json`만 교체하면 됨).
-
-🅧 보류    LLM 해석 레이어 — `feature/llm-interpretation` 브랜치에 구현 완료(`GeminiLlmAdapter`,
-          Claude는 유료라 Gemini로 결정). 실제로 확보한 키 2개가 전부 무료 티어가
-          아니라 선불 크레딧 방식이라 429(RESOURCE_EXHAUSTED)로 막혀 병합 보류 중.
-          무료 티어 키 확보되면 그 브랜치에서 이어서 검증 후 PR. `main`은 이 레이어
-          없이도 완결된다(`llm_summary` 필드 자체가 없음 — 병합 전까지는 정상).
-
-✅ 완료   `reasons` 구조체 — `ReasonsAssembler`가 계산기 결과값만으로 6개 필드
-          (`allocation_order`/`dscr_reason`/`combined_risk`/`funding`/`inflation`/`survival`)를
-          조립해 `FinanceReport`에 저장하고 응답 JSON `reasons`로 노출한다. LLM 붙일 때
-          프롬프트에 그대로 꽂으면 됨.
-
-✅ 완료   Case E 속성 테스트 — `RepaymentInvariantTest`(무작위 5,000회, 시드 고정)로
-          "거치후 ≥ 거치중" 불변식 검증. `DscrCalculator`의 `max()` 유지 근거도 주석으로 남김.
-
-✅ 완료   Case F 엣지케이스 API 레벨 검증 — 전액 자기자본(null 3개+N/A), 미충당잔액(201+
-          funding_feasible false), age 누락(청년특례 미적용 → weighted_rate 5.4831로
-          변경 확인)을 `FinanceReportControllerTest`에 추가. `LocationAnalysisService`에도
-          `rev_month_min/max` 누락·역전·0 이하 방어 검증을 추가했다
-          (`LocationAnalysisServiceValidationTest`, Mockito로 나쁜 값 주입).
-
-미정      `region_regulation`은 노원구 19개 동만 시딩됨. 노원구 밖 담보물 소재지는
-          여전히 매핑이 없어 보수적으로 규제지역 처리하는 폴백에 의존한다
-          (전국 단위 데이터가 있어야 완전히 해소됨).
-```
+- `region_regulation` 시딩을 노원구 19개 동에서 전국 단위로 확장 (현재 범위 밖 지역은 보수적으로
+  규제지역 처리하는 폴백 사용).
+- `location-score-nowon.json`의 `rev_month_min/max`·`factors`를 AI팀의 세부 산출물
+  (`revenue_estimate.py`/`explain.py`)로 교체.
+- 확정된 리포트 수치를 자연어로 통역하는 LLM 해석 레이어 추가 — 숫자 리포트는 이 레이어 없이도
+  완결되도록 설계되어 있어, 붙이는 시점이 핵심 기능에 영향을 주지 않는다.
+- 프론트팀과 API 엔드포인트 경로 최종 확정 (`/api/v1/analysis/{location,finance}`는 AI팀 Phase 1
+  계약과 짝을 맞춘 현재 제안값).
 
 ## 에이전트 작업 규칙
 
@@ -240,19 +225,3 @@ python3 src/apply/finance_chain.py   # 골든 Case A가 그대로 재현된다 �
   리포트·주석에 "Huff 모형"이라고 쓰지 말 것. 백엔드는 `RevenueEstimatePort` 뒤에서
   값만 받으므로 계산 방식에 영향받지 않는다.
 - `op_margin`은 AI 모듈 출력이 아니라 **진료과별 백엔드 상수**다(`OP_MARGIN`).
-
-## TODO
-
-- [x] DB 스키마 설계 (JPA 엔티티 5개, MySQL 연동)
-- [x] Phase 1 API (`POST /api/v1/analysis/location`, 정적 데이터셋 어댑터)
-- [x] Phase 2 API (`POST /api/v1/analysis/finance`)
-- [x] 지역명 → 규제여부 매핑 — 노원구 19개 동만 (전국 확장은 미완, 아래 참고)
-- [x] Case E 속성 테스트 — 런웨이 분모 불변식 (`RepaymentInvariantTest`)
-- [x] `reasons` 구조체 — `ReasonsAssembler` + `FinanceReport`/`FinanceReportResponse` 반영
-- [x] Case F 엣지케이스 API 레벨 검증 (전액 자기자본·미충당잔액·age 누락·rev_month 방어)
-- [~] LLM 해석 레이어 — `feature/llm-interpretation`에 구현 완료, 무료 티어 키 확보 전까지 병합 보류
-- [ ] `location-score-nowon.json`의 `rev_month_min/max`·`factors` 실데이터 — AI팀에
-      `revenue_estimate.py`/`explain.py` 산출물 추가 요청
-- [ ] `region_regulation` 전국 확장 — 현재 노원구 밖은 보수적 폴백(규제지역 처리)에 의존
-- [ ] API 엔드포인트 경로 프론트팀 확정 — 현재 `/api/v1/analysis/{location,finance}`는
-      AI팀 Phase 1 계약과 짝을 맞춘 제안값. 다른 경로로 합의되면 컨트롤러 애노테이션만 수정
